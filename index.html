@@ -37,7 +37,22 @@ details{border-top:1px solid var(--line);padding-top:10px}summary{cursor:pointer
 .row{display:grid;grid-template-columns:1fr 100px auto;gap:8px;align-items:center}
 select{background:#070b14;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;width:100%}
 @media(prefers-reduced-motion:reduce){article{transition:none}}
-</style></head><body><main>
+#open{position:fixed;left:0;top:45%;z-index:2;border-radius:0 12px 12px 0;writing-mode:vertical-rl;padding:16px 10px;margin:0}
+aside{position:fixed;inset:0 auto 0 0;width:min(380px,92vw);z-index:3;background:var(--card);border-right:1px solid var(--blue);box-shadow:0 0 40px #000c;display:flex;flex-direction:column;gap:10px;padding:16px;transform:translateX(-105%);visibility:hidden;transition:.25s}
+aside.show{transform:none;visibility:visible}
+aside select,aside input[type=search]{width:100%;background:#070b14;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+#gone{overflow-y:auto;flex:1;display:grid;gap:8px;align-content:start}
+.g{display:grid;grid-template-columns:56px 1fr;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px;font-size:13px}
+.g img{width:56px;height:56px;object-fit:cover;border-radius:8px}.g b{font-size:18px}.tag{color:var(--warn);margin-left:6px}.tag.Sold{color:var(--glow)}
+@media(prefers-reduced-motion:reduce){aside{transition:none}}
+</style></head><body><button id="open">Sold &amp; ended</button>
+<aside id="side" aria-label="Sold and ended listings">
+<div class="bar"><h2>Sold &amp; ended</h2><button class="mini" id="close">Close</button></div>
+<select id="gm" aria-label="Card model"></select>
+<select id="gs" aria-label="Status"><option value="">Sold and ended</option><option value="Sold">Sold only</option></select>
+<input type="search" id="gq" placeholder="Search titles" aria-label="Search titles">
+<div id="gsum"></div><div id="gone"></div></aside>
+<main>
 <h1>GPU <span>flip finder</span></h1>
 <p id="status">Loading…</p>
 <button id="refresh">Refresh results</button><a id="run" target="_blank">Run a new eBay search</a>
@@ -105,9 +120,25 @@ function draw(){
  Cost ${money(a.cost)}${a.ship===null?" plus unknown shipping":""}. ${a.basis} ${money(a.value)}.<br>
  ${esc(a.cond)}, seller ${esc(a.fb)}% positive</div></article>`).join("");
 }
+function side(){
+ const all=D.gone||[], cur=$("gm").value;
+ $("gm").innerHTML='<option value="">All cards</option>'+Object.keys(D.models).map(m=>`<option>${m}</option>`).join("");
+ $("gm").value=cur; list();
+}
+function list(){
+ const m=$("gm").value, st=$("gs").value, q=$("gq").value.toLowerCase();
+ const r=(D.gone||[]).filter(x=>(!m||x.model===m)&&(!st||x.status===st)&&x.title.toLowerCase().includes(q));
+ const sold=r.filter(x=>x.status==="Sold"), avg=sold.reduce((a,x)=>a+x.price,0)/sold.length;
+ $("gsum").innerHTML=(m&&sold.length?`Average last price of ${sold.length} sold: <b>${money(avg)}</b><br>`:"")+`<a target="_blank" href="https://www.ebay.com/sch/i.html?_sacat=27386&LH_Sold=1&LH_Complete=1&_nkw=${encodeURIComponent(m||"graphics card")}">See eBay's sold listings</a>`;
+ $("gone").innerHTML=r.map(x=>`<div class="g"><img src="${esc(x.img)}" alt="" loading="lazy"><div><b>${money(x.price)}</b><span class="tag ${x.status}">${x.status}</span><br><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a><br>${x.model}, noticed ${new Date(x.when*1000).toLocaleDateString()}</div></div>`).join("")||"Nothing tracked yet. Listings appear here as they sell or end after future searches.";
+}
+const drawer=v=>$("side").classList.toggle("show",v);
+$("open").onclick=()=>drawer(true); $("close").onclick=()=>drawer(false);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")drawer(false)});
+$("gm").onchange=$("gs").onchange=$("gq").oninput=list;
 async function load(){
  try{D=await(await fetch("data.json?"+Date.now())).json();
-  $("status").textContent="Last eBay search: "+new Date(D.updated*1000).toLocaleString();picker();draw()}
+  $("status").textContent="Last eBay search: "+new Date(D.updated*1000).toLocaleString();picker();draw();side()}
  catch(e){$("status").textContent="No results yet. Run the search from your GitHub Actions tab, then refresh."}
 }
 $("refresh").onclick=load; load(); setInterval(load,600000);

@@ -34,6 +34,17 @@ if lo or hi: flt += f",price:[{lo}..{hi}],priceCurrency:USD"
 try: old = json.load(open("data.json"))
 except Exception: old = {}
 history, out = old.get("history",{}), {}
+gone, checks = old.get("gone",[]), 0
+
+def status(item_id):
+    try:
+        d = call("https://api.ebay.com/buy/browse/v1/item/" + P.quote(item_id),
+            headers={"Authorization":"Bearer "+token,"X-EBAY-C-MARKETPLACE-ID":"EBAY_US"})
+    except Exception as e:
+        return "Ended" if getattr(e,"code",0) == 404 else None
+    a = (d.get("estimatedAvailabilities") or [{}])[0]
+    if a.get("estimatedAvailabilityStatus") != "OUT_OF_STOCK": return None
+    return "Sold" if a.get("estimatedSoldQuantity") else "Ended"
 for m in MODELS:
     url = "https://api.ebay.com/buy/browse/v1/item_summary/search?" + P.urlencode(
         {"q":m,"category_ids":cat,"limit":200,"filter":flt})
@@ -45,9 +56,16 @@ for m in MODELS:
         t = i["title"]
         if not pat.search(t) or BAD.search(t) or "price" not in i: continue
         ship = (i.get("shippingOptions") or [{}])[0].get("shippingCost",{}).get("value")
-        rows.append({"title":t,"url":i["itemWebUrl"],"img":i.get("image",{}).get("imageUrl",""),
+        rows.append({"id":i["itemId"],"title":t,"url":i["itemWebUrl"],"img":i.get("image",{}).get("imageUrl",""),
             "price":float(i["price"]["value"]),"ship":None if ship is None else float(ship),
             "cond":i.get("condition",""),"fb":i.get("seller",{}).get("feedbackPercentage","?")})
+    # Check listings shown last time that are no longer in the results
+    live = {r["id"] for r in rows}
+    for o in old.get("models",{}).get(m,{}).get("items",[]):
+        if checks >= 50 or "id" not in o or o["id"] in live: continue
+        checks += 1
+        s = status(o["id"])
+        if s: gone.insert(0, {**o, "model":m, "status":s, "when":int(time.time())})
     if rows:
         mid = st.median(r["price"] for r in rows)
         rows = [r for r in rows if r["price"] >= mid * 0.35]
@@ -55,4 +73,4 @@ for m in MODELS:
         med = st.median(r["price"]+(r["ship"] or 0) for r in rows)
         history[m] = (history.get(m,[]) + [[int(time.time()), med]])[-720:]
         out[m] = {"median":med,"count":len(rows),"items":sorted(rows,key=lambda r:r["price"]+(r["ship"] or 0))[:30]}
-json.dump({"updated":int(time.time()),"models":out,"history":history}, open("data.json","w"))
+json.dump({"updated":int(time.time()),"models":out,"history":history,"gone":gone[:600]}, open("data.json","w"))
