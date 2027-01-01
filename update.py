@@ -10,7 +10,7 @@ MODELS = ["RTX 2060","RTX 2060 Super","RTX 2070","RTX 2070 Super","RTX 2080",
  "RX 7600","RX 7600 XT","RX 7700 XT","RX 7800 XT",
  "RX 7900 GRE","RX 7900 XT","RX 7900 XTX",
  "RX 9060","RX 9060 XT","RX 9070","RX 9070 XT"]
-BAD = re.compile(r"parts only|for parts|broken|repair|box only|empty box|water ?block|backplate|cooler only|fan only|no gpu|not working|laptop|bracket|desktop|gaming pc|replacement|heat ?sink|shroud|\bfans? (for|set|kit|assembly)\b|\bfor (geforce|nvidia|rtx|gtx|rx|radeon|asus|msi|gigabyte|evga|zotac|pny|xfx|sapphire)\b", re.I)
+BAD = re.compile(r"parts only|for parts|broken|repair|box only|empty box|water ?block|backplate|cooler only|fan only|no gpu|not working|laptop|bracket|desktop|gaming pc|replacement|heat ?sink|shroud|\bfans? (for|set|kit|assembly)\b|\bfor (geforce|nvidia|rtx|gtx|rx|radeon|asus|msi|gigabyte|evga|zotac|pny|xfx|sapphire|asrock|powercolor|acer|amd)\b|gpu fans?\b|\b([789]\d|100) ?mm\b|\b[234] ?-?pin\b|box for", re.I)
 
 def call(url, data=None, headers={}):
     with U.urlopen(U.Request(url, data, headers), timeout=30) as r: return json.load(r)
@@ -36,7 +36,7 @@ for m in MODELS:
         {"q":m,"category_ids":cat,"limit":200,"filter":flt})
     items = call(url, headers={"Authorization":"Bearer "+token,"X-EBAY-C-MARKETPLACE-ID":"EBAY_US"}).get("itemSummaries",[])
     brand, num, *suf = m.split()
-    pat = re.compile(rf"\b{num}\s*" + (r"\s*".join(suf)+r"\b" if suf else r"\b(?!\s*(ti|super|xtx?)\b)"), re.I)
+    pat = re.compile(rf"\b{num}\s*" + (r"\s*".join(suf)+r"\b" if suf else r"\b(?!\s*(ti|super|xtx?|gre)\b)"), re.I)
     rows = []
     for i in items:
         t = i["title"]
