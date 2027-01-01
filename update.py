@@ -1,0 +1,46 @@
+import os, re, json, base64, time, statistics as st, urllib.request as U, urllib.parse as P
+
+# Edit this list to add or remove cards
+MODELS = ["RTX 3060","RTX 3060 Ti","RTX 3070","RTX 3080","RTX 3090","RTX 4060","RTX 4070",
+ "RTX 4070 Super","RTX 4080","RTX 4090","RTX 5070","RTX 5070 Ti","RTX 5080",
+ "RX 6700 XT","RX 6800 XT","RX 7800 XT","RX 7900 XTX","RX 9070 XT"]
+BAD = re.compile(r"parts|broken|repair|box only|empty box|water ?block|backplate|cooler only|fan only|no gpu|not working|laptop|bracket|desktop|gaming pc", re.I)
+
+def call(url, data=None, headers={}):
+    with U.urlopen(U.Request(url, data, headers), timeout=30) as r: return json.load(r)
+
+auth = base64.b64encode(f"{os.environ['EBAY_ID']}:{os.environ['EBAY_SECRET']}".encode()).decode()
+token = call("https://api.ebay.com/identity/v1/oauth2/token",
+    P.urlencode({"grant_type":"client_credentials","scope":"https://api.ebay.com/oauth/api_scope"}).encode(),
+    {"Authorization":"Basic "+auth,"Content-Type":"application/x-www-form-urlencoded"})["access_token"]
+
+# Category and price limits are read from your eBay search link
+q = P.parse_qs(P.urlparse(os.environ.get("SEARCH_URL","")).query)
+cat = q.get("_sacat",["0"])[0]
+if cat == "0": cat = "27386"   # Graphics/Video Cards
+flt = "buyingOptions:{FIXED_PRICE},itemLocationCountry:US,conditionIds:{1000|1500|2000|2010|2020|2030|2500|3000}"
+lo, hi = q.get("_udlo",[""])[0], q.get("_udhi",[""])[0]
+if lo or hi: flt += f",price:[{lo}..{hi}],priceCurrency:USD"
+
+try: old = json.load(open("data.json"))
+except Exception: old = {}
+history, out = old.get("history",{}), {}
+for m in MODELS:
+    url = "https://api.ebay.com/buy/browse/v1/item_summary/search?" + P.urlencode(
+        {"q":m,"category_ids":cat,"limit":200,"filter":flt})
+    items = call(url, headers={"Authorization":"Bearer "+token,"X-EBAY-C-MARKETPLACE-ID":"EBAY_US"}).get("itemSummaries",[])
+    brand, num, *suf = m.split()
+    pat = re.compile(rf"\b{num}\s*" + (r"\s*".join(suf)+r"\b" if suf else r"\b(?!\s*(ti|super|xtx?)\b)"), re.I)
+    rows = []
+    for i in items:
+        t = i["title"]
+        if not pat.search(t) or BAD.search(t) or "price" not in i: continue
+        ship = (i.get("shippingOptions") or [{}])[0].get("shippingCost",{}).get("value")
+        rows.append({"title":t,"url":i["itemWebUrl"],"img":i.get("image",{}).get("imageUrl",""),
+            "price":float(i["price"]["value"]),"ship":None if ship is None else float(ship),
+            "cond":i.get("condition",""),"fb":i.get("seller",{}).get("feedbackPercentage","?")})
+    if rows:
+        med = st.median(r["price"]+(r["ship"] or 0) for r in rows)
+        history[m] = (history.get(m,[]) + [[int(time.time()), med]])[-720:]
+        out[m] = {"median":med,"count":len(rows),"items":sorted(rows,key=lambda r:r["price"]+(r["ship"] or 0))[:30]}
+json.dump({"updated":int(time.time()),"models":out,"history":history}, open("data.json","w"))

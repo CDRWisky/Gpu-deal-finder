@@ -1,0 +1,72 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPU flip finder</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef1f0;--card:#fff;--ink:#16231f;--line:#c5cfcb;--go:#0b7a53;--no:#b23a2e}
+@media(prefers-color-scheme:dark){:root{--bg:#101a17;--card:#192622;--ink:#e4eeea;--line:#33453f;--go:#4fd3a2;--no:#ff8a7c}}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;max-width:1100px;margin:auto;padding:16px}
+h1{margin:0;font-stretch:condensed;font-size:2rem}
+fieldset{border:1px solid var(--line);border-radius:6px;display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+input[type=number]{width:90px}input,button{font:inherit}a{color:var(--go)}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+article{background:var(--card);border-top:6px solid var(--line);border-radius:4px;padding:10px}
+article.buy{border-color:var(--go)}article.skip{border-color:var(--no)}
+img{width:100%;height:180px;object-fit:contain}
+</style>
+<h1>GPU flip finder</h1>
+<p id="status">Loading…</p>
+<button id="refresh">Refresh results</button> <a id="run" target="_blank">Run a new eBay search</a>
+<fieldset><legend>Your numbers</legend>
+<label>Starting capital $<input type="number" id="cap" value="1000"></label>
+<label>Profit wanted per card $<input type="number" id="goal" value="60"></label>
+<label>Selling fees %<input type="number" id="fee" value="13.6"></label>
+<label>Your shipping cost $<input type="number" id="out" value="15"></label></fieldset>
+<fieldset><legend>Cards to watch (with your average sold price, if you know it)</legend><div id="models"></div></fieldset>
+<p id="plan"></p><div id="list"></div>
+<script>
+const $=id=>document.getElementById(id), money=n=>"$"+n.toFixed(0);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+let D={models:{}}, S={on:{},sold:{}};
+try{Object.assign(S,JSON.parse(localStorage.gpu||"{}"))}catch(e){}
+const save=()=>{try{["cap","goal","fee","out"].forEach(k=>S[k]=$(k).value);localStorage.gpu=JSON.stringify(S)}catch(e){}};
+["cap","goal","fee","out"].forEach(k=>{if(S[k])$(k).value=S[k];$(k).oninput=()=>{save();draw()}});
+if(location.hostname.endsWith("github.io"))$("run").href=`https://github.com/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}/actions/workflows/hourly.yml`;
+function picker(){
+ $("models").innerHTML=Object.keys(D.models).map(m=>{
+  const h=(D.history[m]||[]).map(x=>x[1]), avg=h.reduce((a,b)=>a+b,0)/h.length;
+  const link="https://www.ebay.com/sch/i.html?_sacat=27386&LH_Sold=1&LH_Complete=1&_nkw="+encodeURIComponent(m);
+  return `<div><label><input type="checkbox" data-m="${m}" ${S.on[m]!==false?"checked":""}> ${m}</label>
+  sold $<input type="number" data-s="${m}" value="${esc(S.sold[m]||"")}">
+  <a href="${link}" target="_blank">see sold listings</a>. Asking now ${money(D.models[m].median)}, tracked average ${money(avg)}</div>`}).join("");
+}
+$("models").onchange=e=>{const t=e.target;if(t.dataset.m)S.on[t.dataset.m]=t.checked;else S.sold[t.dataset.s]=t.value;save();draw()};
+function draw(){
+ const cap=+$("cap").value, goal=+$("goal").value, fee=+$("fee").value/100, out=+$("out").value, all=[];
+ for(const [m,d] of Object.entries(D.models)){
+  if(S.on[m]===false)continue;
+  const sold=+S.sold[m], value=sold||d.median;
+  for(const i of d.items){
+   const cost=i.price+(i.ship||0), profit=value*(1-fee)-out-cost;
+   if(cost>cap)continue;
+   let cls="skip", word="Not worth it";
+   if(profit>=goal){cls="buy";word=sold?"Worth it":"Possible deal, check sold prices"}
+   else if(profit>0){cls="";word="Thin margin"}
+   if(cost<value*.55){cls="";word="Suspiciously cheap, inspect carefully"}
+   all.push({...i,m,cost,profit,value,cls,word,sold});
+  }
+ }
+ all.sort((a,b)=>b.profit-a.profit);
+ let left=cap,n=0,gain=0;
+ for(const a of all)if(a.cls=="buy"&&a.cost<=left){left-=a.cost;gain+=a.profit;n++}
+ $("plan").textContent=n?`With ${money(cap)} you could buy ${n} of these for ${money(cap-left)}, with about ${money(gain)} estimated profit.`:"No listings meet your target right now.";
+ $("list").innerHTML=all.slice(0,60).map(a=>`<article class="${a.cls}"><img src="${esc(a.img)}" alt="" loading="lazy">
+ <strong>${a.word}</strong><br><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><br>
+ Cost ${money(a.cost)}${a.ship===null?" plus unknown shipping":""}. ${a.sold?"Sold value":"Median asking price"} ${money(a.value)}.<br>
+ Estimated profit ${money(a.profit)}. ${esc(a.cond)}, seller ${esc(a.fb)}% positive</article>`).join("");
+}
+async function load(){
+ try{D=await(await fetch("data.json?"+Date.now())).json();
+  $("status").textContent="Last eBay search: "+new Date(D.updated*1000).toLocaleString();picker();draw()}
+ catch(e){$("status").textContent="No results yet. Run the search from your GitHub Actions tab, then refresh."}
+}
+$("refresh").onclick=load; load(); setInterval(load,600000);
+</script>
