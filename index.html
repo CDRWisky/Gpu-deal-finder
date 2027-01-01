@@ -1,27 +1,44 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GPU flip finder</title>
 <style>
-:root{color-scheme:light dark;--bg:#eef1f0;--card:#fff;--ink:#16231f;--line:#c5cfcb;--go:#0b7a53;--no:#b23a2e}
-@media(prefers-color-scheme:dark){:root{--bg:#101a17;--card:#192622;--ink:#e4eeea;--line:#33453f;--go:#4fd3a2;--no:#ff8a7c}}
-body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;max-width:1100px;margin:auto;padding:16px}
-h1{margin:0;font-stretch:condensed;font-size:2rem}
-fieldset{border:1px solid var(--line);border-radius:6px;display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
-input[type=number]{width:90px}input,button{font:inherit}a{color:var(--go)}
-#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
-article{background:var(--card);border-top:6px solid var(--line);border-radius:4px;padding:10px}
-article.buy{border-color:var(--go)}article.skip{border-color:var(--no)}
-img{width:100%;height:180px;object-fit:contain}
-</style>
-<h1>GPU flip finder</h1>
+:root{color-scheme:dark;--bg:#05070c;--card:#0d1320;--ink:#e8eefc;--dim:#8d9bb8;--line:#1c2a47;--blue:#2f7bff;--glow:#6aa6ff;--warn:#f4b740;--no:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 400px at 50% -100px,#102a66,transparent),var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1150px;margin:auto;padding:24px 16px}
+h1{margin:0;font-size:clamp(1.8rem,5vw,2.8rem);letter-spacing:-.03em}h1 span{color:var(--blue)}
+#status{color:var(--dim)}a{color:var(--glow)}
+button,#run{display:inline-block;font:600 14px system-ui;padding:10px 16px;border-radius:10px;border:1px solid var(--blue);cursor:pointer;text-decoration:none;margin-right:6px}
+button{background:var(--blue);color:#fff}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:16px 0}
+h2{margin:0 0 10px;font-size:1rem}
+.nums,#models{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.nums label{color:var(--dim);display:grid;gap:4px}
+input[type=number]{background:#070b14;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;width:100%}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+input[type=checkbox]{accent-color:var(--blue)}
+#models>div{border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--dim);font-size:13px}
+#models label{color:var(--ink);font-weight:600;display:block}
+#plan{border-left:4px solid var(--blue);padding:10px 14px;background:#0a1530;border-radius:8px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+article{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:.2s}
+article:hover{border-color:var(--blue);box-shadow:0 0 24px #2f7bff44}
+article img{width:100%;height:190px;object-fit:contain;background:#000}
+article div{padding:12px}
+article strong{color:var(--warn)}article.buy strong{color:var(--glow)}article.skip strong{color:var(--no)}
+.profit{font-size:1.5rem;font-weight:700}
+@media(prefers-reduced-motion:reduce){article{transition:none}}
+</style></head><body><main>
+<h1>GPU <span>flip finder</span></h1>
 <p id="status">Loading…</p>
-<button id="refresh">Refresh results</button> <a id="run" target="_blank">Run a new eBay search</a>
-<fieldset><legend>Your numbers</legend>
-<label>Starting capital $<input type="number" id="cap" value="1000"></label>
-<label>Profit wanted per card $<input type="number" id="goal" value="60"></label>
-<label>Selling fees %<input type="number" id="fee" value="13.6"></label>
-<label>Your shipping cost $<input type="number" id="out" value="15"></label></fieldset>
-<fieldset><legend>Cards to watch (with your average sold price, if you know it)</legend><div id="models"></div></fieldset>
+<button id="refresh">Refresh results</button><a id="run" target="_blank">Run a new eBay search</a>
+<section><h2>Your numbers</h2><div class="nums">
+<label>Starting capital ($)<input type="number" id="cap" value="1000"></label>
+<label>Profit wanted per card ($)<input type="number" id="goal" value="60"></label>
+<label>Selling fees (%)<input type="number" id="fee" value="13.6"></label>
+<label>Your shipping cost ($)<input type="number" id="out" value="15"></label></div></section>
+<section><h2>Cards to watch</h2><div id="models"></div></section>
 <p id="plan"></p><div id="list"></div>
+</main>
 <script>
 const $=id=>document.getElementById(id), money=n=>"$"+n.toFixed(0);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -32,11 +49,11 @@ const save=()=>{try{["cap","goal","fee","out"].forEach(k=>S[k]=$(k).value);local
 if(location.hostname.endsWith("github.io"))$("run").href=`https://github.com/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}/actions/workflows/hourly.yml`;
 function picker(){
  $("models").innerHTML=Object.keys(D.models).map(m=>{
-  const h=(D.history[m]||[]).map(x=>x[1]), avg=h.reduce((a,b)=>a+b,0)/h.length;
+  const h=((D.history||{})[m]||[]).map(x=>x[1]), avg=h.length?h.reduce((a,b)=>a+b,0)/h.length:D.models[m].median;
   const link="https://www.ebay.com/sch/i.html?_sacat=27386&LH_Sold=1&LH_Complete=1&_nkw="+encodeURIComponent(m);
   return `<div><label><input type="checkbox" data-m="${m}" ${S.on[m]!==false?"checked":""}> ${m}</label>
-  sold $<input type="number" data-s="${m}" value="${esc(S.sold[m]||"")}">
-  <a href="${link}" target="_blank">see sold listings</a>. Asking now ${money(D.models[m].median)}, tracked average ${money(avg)}</div>`}).join("");
+  Asking now ${money(D.models[m].median)}, tracked ${money(avg)}. <a href="${link}" target="_blank">Sold listings</a>
+  <input type="number" data-s="${m}" placeholder="Average sold price" aria-label="${m} average sold price" value="${esc(S.sold[m]||"")}"></div>`}).join("");
 }
 $("models").onchange=e=>{const t=e.target;if(t.dataset.m)S.on[t.dataset.m]=t.checked;else S.sold[t.dataset.s]=t.value;save();draw()};
 function draw(){
@@ -51,17 +68,18 @@ function draw(){
    if(profit>=goal){cls="buy";word=sold?"Worth it":"Possible deal, check sold prices"}
    else if(profit>0){cls="";word="Thin margin"}
    if(cost<value*.55){cls="";word="Suspiciously cheap, inspect carefully"}
-   all.push({...i,m,cost,profit,value,cls,word,sold});
+   all.push({...i,cost,profit,value,cls,word,sold});
   }
  }
  all.sort((a,b)=>b.profit-a.profit);
  let left=cap,n=0,gain=0;
  for(const a of all)if(a.cls=="buy"&&a.cost<=left){left-=a.cost;gain+=a.profit;n++}
  $("plan").textContent=n?`With ${money(cap)} you could buy ${n} of these for ${money(cap-left)}, with about ${money(gain)} estimated profit.`:"No listings meet your target right now.";
- $("list").innerHTML=all.slice(0,60).map(a=>`<article class="${a.cls}"><img src="${esc(a.img)}" alt="" loading="lazy">
- <strong>${a.word}</strong><br><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><br>
- Cost ${money(a.cost)}${a.ship===null?" plus unknown shipping":""}. ${a.sold?"Sold value":"Median asking price"} ${money(a.value)}.<br>
- Estimated profit ${money(a.profit)}. ${esc(a.cond)}, seller ${esc(a.fb)}% positive</article>`).join("");
+ $("list").innerHTML=all.slice(0,60).map(a=>`<article class="${a.cls}"><img src="${esc(a.img)}" alt="" loading="lazy"><div>
+ <strong>${a.word}</strong><div style="padding:0" class="profit">${money(a.profit)} profit</div>
+ <a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><br>
+ Cost ${money(a.cost)}${a.ship===null?" plus unknown shipping":""}. ${a.sold?"Sold value":"Median asking"} ${money(a.value)}.<br>
+ ${esc(a.cond)}, seller ${esc(a.fb)}% positive</div></article>`).join("");
 }
 async function load(){
  try{D=await(await fetch("data.json?"+Date.now())).json();
@@ -69,4 +87,4 @@ async function load(){
  catch(e){$("status").textContent="No results yet. Run the search from your GitHub Actions tab, then refresh."}
 }
 $("refresh").onclick=load; load(); setInterval(load,600000);
-</script>
+</script></body></html>
