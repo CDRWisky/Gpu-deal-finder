@@ -1,10 +1,12 @@
 import os, re, json, base64, time, statistics as st, urllib.request as U, urllib.parse as P
 
 # Edit this list to add or remove cards
-MODELS = ["RTX 3060","RTX 3060 Ti","RTX 3070","RTX 3080","RTX 3090","RTX 4060","RTX 4070",
+MODELS = ["RTX 2060","RTX 2060 Super","RTX 2070","RTX 2070 Super","RTX 2080",
+ "RTX 2080 Super","RTX 2080 Ti",
+ "RTX 3060","RTX 3060 Ti","RTX 3070","RTX 3080","RTX 3090","RTX 4060","RTX 4070",
  "RTX 4070 Super","RTX 4080","RTX 4090","RTX 5070","RTX 5070 Ti","RTX 5080",
  "RX 6700 XT","RX 6800 XT","RX 7800 XT","RX 7900 XTX","RX 9070 XT"]
-BAD = re.compile(r"parts|broken|repair|box only|empty box|water ?block|backplate|cooler only|fan only|no gpu|not working|laptop|bracket|desktop|gaming pc", re.I)
+BAD = re.compile(r"parts only|for parts|broken|repair|box only|empty box|water ?block|backplate|cooler only|fan only|no gpu|not working|laptop|bracket|desktop|gaming pc|replacement|heat ?sink|shroud|\bfans? (for|set|kit|assembly)\b|\bfor (geforce|nvidia|rtx|gtx|rx|radeon|asus|msi|gigabyte|evga|zotac|pny|xfx|sapphire)\b", re.I)
 
 def call(url, data=None, headers={}):
     with U.urlopen(U.Request(url, data, headers), timeout=30) as r: return json.load(r)
@@ -40,7 +42,9 @@ for m in MODELS:
             "price":float(i["price"]["value"]),"ship":None if ship is None else float(ship),
             "cond":i.get("condition",""),"fb":i.get("seller",{}).get("feedbackPercentage","?")})
     if rows:
+        mid = st.median(r["price"] for r in rows)
+        rows = [r for r in rows if r["price"] >= mid * 0.35]
+    if rows:
         med = st.median(r["price"]+(r["ship"] or 0) for r in rows)
         history[m] = (history.get(m,[]) + [[int(time.time()), med]])[-720:]
         out[m] = {"median":med,"count":len(rows),"items":sorted(rows,key=lambda r:r["price"]+(r["ship"] or 0))[:30]}
-json.dump({"updated":int(time.time()),"models":out,"history":history}, open("data.json","w"))
