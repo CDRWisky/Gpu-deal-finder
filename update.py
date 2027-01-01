@@ -1,7 +1,9 @@
 import os, re, json, base64, time, statistics as st, urllib.request as U, urllib.parse as P
 
 # Edit this list to add or remove cards
-MODELS = ["RTX 3060","RTX 3060 Ti","RTX 3070","RTX 3080","RTX 3090","RTX 4060","RTX 4070",
+MODELS = ["RTX 2060","RTX 2060 Super","RTX 2070","RTX 2070 Super","RTX 2080",
+ "RTX 2080 Super","RTX 2080 Ti",
+ "RTX 3060","RTX 3060 Ti","RTX 3070","RTX 3080","RTX 3090","RTX 4060","RTX 4070",
  "RTX 4070 Super","RTX 4080","RTX 4090","RTX 5070","RTX 5070 Ti","RTX 5080",
  "RX 6700 XT","RX 6800 XT","RX 7800 XT","RX 7900 XTX","RX 9070 XT"]
 BAD = re.compile(r"parts|broken|repair|box only|empty box|water ?block|backplate|cooler only|fan only|no gpu|not working|laptop|bracket|desktop|gaming pc", re.I)
