@@ -5,7 +5,11 @@ MODELS = ["RTX 2060","RTX 2060 Super","RTX 2070","RTX 2070 Super","RTX 2080",
  "RTX 2080 Super","RTX 2080 Ti",
  "RTX 3060","RTX 3060 Ti","RTX 3070","RTX 3080","RTX 3090","RTX 4060","RTX 4070",
  "RTX 4070 Super","RTX 4080","RTX 4090","RTX 5070","RTX 5070 Ti","RTX 5080",
- "RX 6700 XT","RX 6800 XT","RX 7800 XT","RX 7900 XTX","RX 9070 XT"]
+ "RX 6600","RX 6600 XT","RX 6650 XT","RX 6700","RX 6700 XT","RX 6750 XT",
+ "RX 6800","RX 6800 XT","RX 6900 XT","RX 6950 XT",
+ "RX 7600","RX 7600 XT","RX 7700 XT","RX 7800 XT",
+ "RX 7900 GRE","RX 7900 XT","RX 7900 XTX",
+ "RX 9060","RX 9060 XT","RX 9070","RX 9070 XT"]
 BAD = re.compile(r"parts only|for parts|broken|repair|box only|empty box|water ?block|backplate|cooler only|fan only|no gpu|not working|laptop|bracket|desktop|gaming pc|replacement|heat ?sink|shroud|\bfans? (for|set|kit|assembly)\b|\bfor (geforce|nvidia|rtx|gtx|rx|radeon|asus|msi|gigabyte|evga|zotac|pny|xfx|sapphire)\b", re.I)
 
 def call(url, data=None, headers={}):
