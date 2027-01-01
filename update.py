@@ -48,3 +48,4 @@ for m in MODELS:
         med = st.median(r["price"]+(r["ship"] or 0) for r in rows)
         history[m] = (history.get(m,[]) + [[int(time.time()), med]])[-720:]
         out[m] = {"median":med,"count":len(rows),"items":sorted(rows,key=lambda r:r["price"]+(r["ship"] or 0))[:30]}
+json.dump({"updated":int(time.time()),"models":out,"history":history}, open("data.json","w"))
