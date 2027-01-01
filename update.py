@@ -42,9 +42,6 @@ for m in MODELS:
             "price":float(i["price"]["value"]),"ship":None if ship is None else float(ship),
             "cond":i.get("condition",""),"fb":i.get("seller",{}).get("feedbackPercentage","?")}
     if rows:
-        mid = st.median(r["price"] for r in rows)
-        rows = [r for r in rows if r["price"] >= mid * 0.35]
-    if rows:
         med = st.median(r["price"]+(r["ship"] or 0) for r in rows)
         history[m] = (history.get(m,[]) + [[int(time.time()), med]])[-720:]
         out[m] = {"median":med,"count":len(rows),"items":sorted(rows,key=lambda r:r["price"]+(r["ship"] or 0))[:30]}
