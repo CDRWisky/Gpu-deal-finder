@@ -61,7 +61,7 @@ const save=()=>{try{["cap","goal","fee","out"].forEach(k=>S[k]=$(k).value);local
 if(location.hostname.endsWith("github.io"))$("run").href=`https://github.com/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}/actions/workflows/hourly.yml`;
 function picker(){
  const groups={};
- for(const m of Object.keys(D.models)){const g=m.startsWith("RX")?"AMD":"RTX "+m.split(" ")[1].slice(0,2);(groups[g]=groups[g]||[]).push(m)}
+ for(const m of Object.keys(D.models)){const [b,n]=m.split(" "), g=b==="RX"?"RX "+n[0]+"000":"RTX "+n.slice(0,2);(groups[g]=groups[g]||[]).push(m)}
  $("models").innerHTML=Object.keys(groups).sort().map(g=>`<div class="grp"><button class="mini" data-g="${groups[g].join("|")}">${g}</button>${groups[g].map(m=>
   `<label class="chip"><input type="checkbox" data-m="${m}" ${S.on[m]!==false?"checked":""}>${m.replace(/^(RTX|RX) /,"")} <small>${money(D.models[m].median)}</small></label>`).join("")}</div>`).join("");
  soldList();
